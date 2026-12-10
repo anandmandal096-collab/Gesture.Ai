@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VISIONX AI — Gesture & Relay Controller</title>
+  <style>
+    :root {
+      --bg-void: #05070c;
+      --bg-panel: #0d121f;
+      --bg-card: #131b2e;
+      --border-glow: rgba(0, 240, 255, 0.25);
+      --cyan: #00f0ff;
+      --blue: #3b82f6;
+      --purple: #a855f7;
+      --magenta: #ec4899;
+      --green: #10b981;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-void);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow-x: hidden;
+      width: 100%;
+    }
+
+    /* SAFETY BANNER */
+    .safety-banner {
+      background: linear-gradient(90deg, rgba(239,68,68,0.2), rgba(245,158,11,0.2));
+      border-bottom: 1px solid rgba(239,68,68,0.5);
+      color: #fca5a5;
+      font-size: 0.78rem;
+      padding: 8px 14px;
+      text-align: center;
+      line-height: 1.35;
+    }
+
+    /* HEADER */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 16px;
+      background: rgba(13, 18, 31, 0.95);
+      border-bottom: 1px solid var(--border-glow);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(8px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: 1.5px;
+      background: linear-gradient(90deg, var(--cyan), var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-weight: 800;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: var(--green);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    /* MAIN LAYOUT */
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 860px) {
+      .container {
+        grid-template-columns: 1.15fr 0.85fr;
+      }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+
+    .panel-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--cyan);
+      margin: 0 0 12px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+    }
+
+    /* CAMERA VIEWPORT */
+    .camera-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #020408;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(0, 240, 255, 0.3);
+    }
+
+    video, canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .mirror {
+      transform: scaleX(-1);
+    }
+
+    .hud-overlay {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-badge {
+      background: rgba(5, 7, 12, 0.78);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-family: monospace;
+      color: var(--cyan);
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-bottom {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      background: rgba(5, 7, 12, 0.82);
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .gesture-readout {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .gesture-sub {
+      font-size: 0.78rem;
+      color: var(--purple);
+      font-family: monospace;
+    }
+
+    /* STABILITY BAR */
+    .stability-track {
+      width: 100%;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 4px;
+      margin-top: 10px;
+      overflow: hidden;
+    }
+
+    .stability-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--cyan), var(--magenta));
+      transition: width 0.08s linear;
+    }
+
+    /* BUTTONS & CONTROLS */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    button {
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+      flex: 1 1 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-cyan {
+      background: linear-gradient(135deg, var(--cyan), var(--blue));
+      color: #04070d;
+    }
+
+    .btn-purple {
+      background: linear-gradient(135deg, var(--purple), var(--magenta));
+      color: #fff;
+    }
+
+    .btn-dark {
+      background: var(--bg-card);
+      border-color: rgba(148, 163, 184, 0.25);
+      color: var(--text-main);
+    }
+
+    .btn-danger {
+      background: var(--red);
+      color: #fff;
+      box-shadow: 0 0 16px rgba(239, 68, 68, 0.4);
+    }
+
+    .btn-active-mode {
+      border-color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+      background: rgba(0, 240, 255, 0.15);
+      color: var(--cyan);
+    }
+
+    /* CONNECTION STATUS GRID */
+    .conn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .conn-box {
+      background: var(--bg-card);
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .conn-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .conn-val {
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-top: 4px;
+      word-break: break-word;
+    }
+
+    .text-green { color: var(--green); }
+    .text-red { color: var(--red); }
+    .text-cyan { color: var(--cyan); }
+    .text-amber { color: var(--amber); }
+
+    /* RELAY CARDS */
+    .relay-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .relay-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .relay-card.is-on {
+      border-color: var(--green);
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.25);
+    }
+
+    .relay-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .relay-name {
+      font-weight: 800;
+      font-size: 0.95rem;
+    }
+
+    .relay-badge {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(148, 163, 184, 0.15);
+      color: var(--text-muted);
+    }
+
+    .relay-card.is-on .relay-badge {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--green);
+    }
+
+    /* ANALYTICS GRID */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat-tile {
+      background: var(--bg-card);
+      padding: 10px 8px;
+      border-radius: 10px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--cyan);
+      font-family: monospace;
+    }
+
+    .stat-lbl {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* SETTINGS ACCORDION / FORM */
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      min-height: 44px;
+      background: var(--bg-card);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 36px;
+      accent-color: var(--cyan);
+    }
+
+    .map-row {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+    }
+
+    .log-box {
+      background: #030509;
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: monospace;
+      font-size: 0.76rem;
+      height: 110px;
+      overflow-y: auto;
+      color: #a5f3fc;
+      line-height: 1.45;
+    }
+
+    .alert-box {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      margin-bottom: 10px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="safety-banner">
+    <strong>SAFETY NOTICE:</strong> Gesture recognition control is experimental. Never use it as the sole safety mechanism for high-voltage mains, heating elements, or hazardous machinery.
+  </div>
+
+  <header>
+    <div class="brand">
+      <div class="brand-logo"></div>
+      <h1>VISIONX AI</h1>
+    </div>
+    <div class="status-pill">
+      <div class="status-dot"></div>
+      <span id="headerSysState">SYSTEM ONLINE</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- LEFT COLUMN: CAMERA & AI TRACKING -->
+    <section class="panel">
+      <h2 class="panel-title">
+        <span>AI Vision & Hand Telemetry</span>
+        <span id="modelStatusBadge" class="text-amber">MODEL: LOADING...</span>
+      </h2>
+
+      <div id="globalAlert" class="alert-box"></div>
+
+      <div class="camera-wrapper">
+        <video id="webcam" class="mirror" autoplay playsinline muted></video>
+        <canvas id="overlayCanvas" class="mirror"></canvas>
+
+        <div class="hud-overlay">
+          <div class="hud-badge">FPS: <span id="hudFps">0</span></div>
+          <div class="hud-badge">HANDS: <span id="hudHands">0</span></div>
+          <div class="hud-badge">CONF: <span id="hudConf">0%</span></div>
+        </div>
+
+        <div class="hud-bottom">
+          <div>
+            <div class="gesture-readout" id="hudGesture">NO HAND DETECTED</div>
+            <div class="gesture-sub" id="hudFingers">Fingers: - | Hand: -</div>
+          </div>
+          <div class="gesture-sub" id="hudNextAction">Action: NONE</div>
+        </div>
+      </div>
+
+      <div class="stability-track" title="Gesture Hold Stability">
+        <div class="stability-fill" id="stabilityBar"></div>
+      </div>
+
+      <div class="btn-row">
+        <button id="btnStartCam" class="btn-cyan">Start Camera</button>
+        <button id="btnStopCam" class="btn-dark" disabled>Stop</button>
+        <button id="btnSwitchCam" class="btn-dark">Flip (Front/Rear)</button>
+      </div>
+
+      <div class="panel-title" style="margin-top:16px;">
+        <span>System Analytics</span>
+        <span id="uptimeDisplay" style="font-family:monospace;color:var(--text-muted);">BLE Uptime: 0s</span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-tile">
+          <div class="stat-num" id="statFps">0</div>
+          <div class="stat-lbl">Vision FPS</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-num" id="statGestures">0</div>
+          <div class="stat-lbl">Gestures Locked</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-num" id="statCmdOk">0</div>
+          <div class="stat-lbl">Cmds Sent</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-num text-red" id="statCmdFail">0</div>
+          <div class="stat-lbl">Cmds Failed</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-num" id="statCamPerm">PROMPT</div>
+          <div class="stat-lbl">Cam Access</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-num" id="statDelegate">GPU</div>
+          <div class="stat-lbl">AI Delegate</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: CONNECTIONS, RELAYS, CONTROLS & SETTINGS -->
+    <div style="display:flex; flex-direction:column; gap:14px;">
+
+      <!-- CONNECTION PANEL -->
+      <section class="panel">
+        <h2 class="panel-title">
+          <span>ESP32 Connectivity</span>
+          <span id="bleDeviceName" style="font-family:monospace;color:var(--text-muted);">No Device</span>
+        </h2>
+
+        <div class="conn-grid">
+          <div class="conn-box">
+            <div class="conn-label">Bluetooth GATT</div>
+            <div id="bleStatusText" class="conn-val text-red">DISCONNECTED</div>
+          </div>
+          <div class="conn-box">
+            <div class="conn-label">ESP32 Node Mode</div>
+            <div id="espModeText" class="conn-val text-cyan">UNKNOWN</div>
+          </div>
+          <div class="conn-box">
+            <div class="conn-label">Wi-Fi AP (VisionX_AI)</div>
+            <div id="apStatusText" class="conn-val text-muted">192.168.4.1</div>
+          </div>
+          <div class="conn-box">
+            <div class="conn-label">Wi-Fi STA (Router)</div>
+            <div id="staStatusText" class="conn-val text-muted">Not Polled</div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="btnBleConnect" class="btn-purple">Connect ESP32 BLE</button>
+          <button id="btnBleDisconnect" class="btn-dark" disabled>Disconnect</button>
+        </div>
+
+        <div class="btn-row" style="margin-top:8px;">
+          <input type="text" id="espIpInput" value="http://192.168.4.1" placeholder="http://192.168.4.1" style="flex:2;" />
+          <button id="btnPollWifi" class="btn-dark" style="flex:1;">Sync Wi-Fi</button>
+        </div>
+      </section>
+
+      <!-- CONTROL & RELAY PANEL -->
+      <section class="panel">
+        <h2 class="panel-title">
+          <span>4-Channel Relay Matrix</span>
+          <span id="espPolarityText" style="font-family:monospace;color:var(--text-muted);">Polarity: Active-LOW</span>
+        </h2>
+
+        <div class="btn-row" style="margin-top:0; margin-bottom:12px;">
+          <button id="btnModeAuto" class="btn-dark btn-active-mode">AUTO MODE</button>
+          <button id="btnModeManual" class="btn-dark">MANUAL MODE</button>
+        </div>
+
+        <div class="relay-grid">
+          <div class="relay-card" id="relayCard1">
+            <div class="relay-header">
+              <span class="relay-name">RELAY 1 (GPIO 16)</span>
+              <span class="relay-badge" id="relayBadge1">OFF</span>
+            </div>
+            <button class="btn-dark" onclick="window.toggleRelay(1)">Toggle R1</button>
+          </div>
+
+          <div class="relay-card" id="relayCard2">
+            <div class="relay-header">
+              <span class="relay-name">RELAY 2 (GPIO 17)</span>
+              <span class="relay-badge" id="relayBadge2">OFF</span>
+            </div>
+            <button class="btn-dark" onclick="window.toggleRelay(2)">Toggle R2</button>
+          </div>
+
+          <div class="relay-card" id="relayCard3">
+            <div class="relay-header">
+              <span class="relay-name">RELAY 3 (GPIO 18)</span>
+              <span class="relay-badge" id="relayBadge3">OFF</span>
+            </div>
+            <button class="btn-dark" onclick="window.toggleRelay(3)">Toggle R3</button>
+          </div>
+
+          <div class="relay-card" id="relayCard4">
+            <div class="relay-header">
+              <span class="relay-name">RELAY 4 (GPIO 19)</span>
+              <span class="relay-badge" id="relayBadge4">OFF</span>
+            </div>
+            <button class="btn-dark" onclick="window.toggleRelay(4)">Toggle R4</button>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="btnAllOff" class="btn-dark">ALL OFF</button>
+          <button id="btnEmergencyOff" class="btn-danger">EMERGENCY OFF</button>
+        </div>
+      </section>
+
+      <!-- SETTINGS & LOGS PANEL -->
+      <section class="panel">
+        <h2 class="panel-title">
+          <span>Configuration & Calibration</span>
+          <button id="btnResetSettings" class="btn-dark" style="min-height:32px;padding:4px 10px;font-size:0.75rem;flex:0;">Reset</button>
+        </h2>
+
+        <div class="form-group">
+          <label>Camera Resolution (Lower = Higher FPS on Low-RAM Phones)</label>
+          <select id="selResolution">
+            <option value="320x240">320 x 240 (Ultra Fast / Low RAM)</option>
+            <option value="480x360" selected>480 x 360 (Balanced Recommended)</option>
+            <option value="640x480">640 x 480 (High Detail)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Minimum Confidence Threshold: <strong id="lblConfVal">70%</strong></label>
+          <input type="range" id="rngConf" min="50" max="95" value="70" />
+        </div>
+
+        <div class="form-group">
+          <label>Stability Hold Timer (Anti-Flicker): <strong id="lblHoldVal">600 ms</strong></label>
+          <input type="range" id="rngHold" min="250" max="1500" step="50" value="600" />
+        </div>
+
+        <div class="form-group">
+          <label>Command Cooldown: <strong id="lblCoolVal">1200 ms</strong></label>
+          <input type="range" id="rngCool" min="500" max="3000" step="100" value="1200" />
+        </div>
+
+        <div class="form-group">
+          <label>Gesture-to-Relay Action Mapping</label>
+          <div id="mappingContainer"></div>
+        </div>
+
+        <div class="form-group">
+          <label>MediaPipe Gesture Recognizer .task Model URL</label>
+          <input type="text" id="inpModelUrl" value="https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task" />
+        </div>
+
+        <div class="form-group">
+          <label>BLE Service UUID</label>
+          <input type="text" id="inpServiceUuid" value="4fafc201-1fb5-459e-8fcc-c5c9c331914b" />
+        </div>
+        <div class="form-group">
+          <label>BLE Command Characteristic UUID (Write)</label>
+          <input type="text" id="inpCmdUuid" value="beb5483e-36e1-4688-b7f5-ea07361b26a8" />
+        </div>
+        <div class="form-group">
+          <label>BLE Status Characteristic UUID (Read/Notify)</label>
+          <input type="text" id="inpStatUuid" value="1c95d5e3-d8f7-413a-bf3d-7a2e5d7be87e" />
+        </div>
+
+        <label>System Event Log</label>
+        <div class="log-box" id="sysLog"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <script type="module">
+    import {
+      FilesetResolver,
+      GestureRecognizer
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+    // ==========================================
+    // DEFAULT CONFIGURATION & PERSISTENCE
+    // ==========================================
+    const DEFAULT_MAPPING = {
+      "Closed_Fist": "ALL:OFF",
+      "One_Finger": "R1:ON",
+      "Two_Fingers": "R2:ON",
+      "Three_Fingers": "R3:ON",
+      "Four_Fingers": "R4:ON",
+      "Open_Palm": "ALL:OFF",
+      "Victory": "R1_R2:ON",
+      "Thumb_Up": "NONE"
+    };
+
+    const AVAILABLE_ACTIONS = [
+      { val: "NONE", label: "No Action" },
+      { val: "R1:ON", label: "Relay 1 ON" },
+      { val: "R1:OFF", label: "Relay 1 OFF" },
+      { val: "R2:ON", label: "Relay 2 ON" },
+      { val: "R2:OFF", label: "Relay 2 OFF" },
+      { val: "R3:ON", label: "Relay 3 ON" },
+      { val: "R3:OFF", label: "Relay 3 OFF" },
+      { val: "R4:ON", label: "Relay 4 ON" },
+      { val: "R4:OFF", label: "Relay 4 OFF" },
+      { val: "R1_R2:ON", label: "Relay 1 & 2 ON" },
+      { val: "ALL:ON", label: "All Relays ON" },
+      { val: "ALL:OFF", label: "All Relays OFF" },
+      { val: "EMERGENCY:OFF", label: "Emergency ALL OFF" }
+    ];
+
+    const GESTURE_LABELS = {
+      "Closed_Fist": "Closed Fist (0 Fingers)",
+      "One_Finger": "One Finger (1)",
+      "Two_Fingers": "Two Fingers (2)",
+      "Three_Fingers": "Three Fingers (3)",
+      "Four_Fingers": "Four Fingers (4)",
+      "Open_Palm": "Open Palm (5 Fingers)",
+      "Victory": "Victory Sign",
+      "Thumb_Up": "Thumb Up"
+    };
+
+    let config = {
+      resolution: "480x360",
+      minConfidence: 0.70,
+      holdMs: 600,
+      cooldownMs: 1200,
+      modelUrl: "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task",
+      serviceUuid: "4fafc201-1fb5-459e-8fcc-c5c9c331914b",
+      cmdUuid: "beb5483e-36e1-4688-b7f5-ea07361b26a8",
+      statUuid: "1c95d5e3-d8f7-413a-bf3d-7a2e5d7be87e",
+      mapping: { ...DEFAULT_MAPPING }
+    };
+
+    function loadSavedConfig() {
+      try {
+        const saved = localStorage.getItem("visionx_cfg_v1");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          config = { ...config, ...parsed, mapping: { ...DEFAULT_MAPPING, ...(parsed.mapping || {}) } };
+        }
+      } catch (e) {}
+    }
+
+    function saveConfig() {
+      try {
+        localStorage.setItem("visionx_cfg_v1", JSON.stringify(config));
+      } catch (e) {}
+    }
+
+    // ==========================================
+    // APPLICATION STATE
+    // ==========================================
+    let gestureRecognizer = null;
+    let mediaStream = null;
+    let rafId = null;
+    let isRunning = false;
+    let facingMode = "user"; // "user" (front) or "environment" (rear)
+    let lastVideoTime = -1;
+
+    // FPS & Analytics
+    let frameCounter = 0;
+    let lastFpsTime = performance.now();
+    let currentFps = 0;
+    let totalGesturesLocked = 0;
+    let totalCmdSuccess = 0;
+    let totalCmdFail = 0;
+
+    // Temporal Smoothing & Stability
+    const FINGER_HISTORY_SIZE = 5;
+    let fingerHistory = [];
+    let candidateGesture = null;
+    let candidateStartTime = 0;
+    let lastTriggeredGesture = null;
+    let lastCommandSentTime = 0;
+
+    // Mode & Relay State (Safe default: all OFF)
+    let autoMode = true;
+    let relayStates = [false, false, false, false];
+
+    // BLE State
+    let bleDevice = null;
+    let bleServer = null;
+    let bleCmdChar = null;
+    let bleStatChar = null;
+    let bleConnected = false;
+    let bleConnectTimestamp = 0;
+    let bleWriteLock = false;
+
+    // ==========================================
+    // DOM REFERENCES
+    // ==========================================
+    const videoEl = document.getElementById("webcam");
+    const canvasEl = document.getElementById("overlayCanvas");
+    const ctx = canvasEl.getContext("2d");
+    const sysLogEl = document.getElementById("sysLog");
+    const globalAlertEl = document.getElementById("globalAlert");
+
+    function logEvent(msg, isError = false) {
+      const ts = new Date().toLocaleTimeString();
+      const line = document.createElement("div");
+      line.style.color = isError ? "#f87171" : "#a5f3fc";
+      line.textContent = `[${ts}] ${msg}`;
+      sysLogEl.prepend(line);
+      if (sysLogEl.children.length > 40) {
+        sysLogEl.removeChild(sysLogEl.lastChild);
+      }
+    }
+
+    function showAlert(msg) {
+      if (!msg) {
+        globalAlertEl.style.display = "none";
+        return;
+      }
+      globalAlertEl.textContent = msg;
+      globalAlertEl.style.display = "block";
+    }
+
+    // ==========================================
+    // MEDIAPIPE INITIALIZATION
+    // ==========================================
+    async function initMediaPipe() {
+      const badge = document.getElementById("modelStatusBadge");
+      badge.textContent = "MODEL: DOWNLOADING WASM...";
+      badge.className = "text-amber";
+
+      try {
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+
+        badge.textContent = "MODEL: LOADING TASK...";
+        try {
+          gestureRecognizer = await GestureRecognizer.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath: config.modelUrl,
+              delegate: "GPU"
+            },
+            runningMode: "VIDEO",
+            numHands: 2,
+            minHandDetectionConfidence: 0.55,
+            minHandPresenceConfidence: 0.55,
+            minTrackingConfidence: 0.55
+          });
+          document.getElementById("statDelegate").textContent = "GPU";
+        } catch (gpuErr) {
+          logEvent("GPU delegate unavailable, falling back to CPU...", true);
+          gestureRecognizer = await GestureRecognizer.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath: config.modelUrl,
+              delegate: "CPU"
+            },
+            runningMode: "VIDEO",
+            numHands: 2,
+            minHandDetectionConfidence: 0.55,
+            minHandPresenceConfidence: 0.55,
+            minTrackingConfidence: 0.55
+          });
+          document.getElementById("statDelegate").textContent = "CPU";
+        }
+
+        badge.textContent = "MODEL: READY";
+        badge.className = "text-green";
+        logEvent("MediaPipe Gesture Recognizer initialized.");
+      } catch (err) {
+        badge.textContent = "MODEL: ERROR";
+        badge.className = "text-red";
+        showAlert("Failed to load MediaPipe model. Verify internet connection and Model URL in Settings.");
+        logEvent("MediaPipe load failure: " + err.message, true);
+      }
+    }
+
+    // ==========================================
+    // CAMERA MANAGEMENT
+    // ==========================================
+    function stopCameraStream() {
+      isRunning = false;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+      }
+      videoEl.srcObject = null;
+      ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+      document.getElementById("btnStartCam").disabled = false;
+      document.getElementById("btnStopCam").disabled = true;
+      document.getElementById("hudGesture").textContent = "CAMERA STOPPED";
+      document.getElementById("hudFingers").textContent = "Fingers: - | Hand: -";
+      document.getElementById("hudHands").textContent = "0";
+      document.getElementById("hudFps").textContent = "0";
+    }
+
+    async function startCameraStream() {
+      if (!gestureRecognizer) {
+        showAlert("AI Model is still loading or failed to load. Please wait.");
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showAlert("Camera API unavailable. Ensure you are using HTTPS or localhost in Android Chrome.");
+        return;
+      }
+
+      stopCameraStream();
+      showAlert("");
+
+      const [w, h] = config.resolution.split("x").map(Number);
+
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { ideal: facingMode },
+            width: { ideal: w },
+            height: { ideal: h }
+          }
+        });
+
+        document.getElementById("statCamPerm").textContent = "GRANTED";
+        document.getElementById("statCamPerm").className = "stat-num text-green";
+
+        // Mirror preview only for front-facing camera
+        if (facingMode === "user") {
+          videoEl.classList.add("mirror");
+          canvasEl.classList.add("mirror");
+        } else {
+          videoEl.classList.remove("mirror");
+          canvasEl.classList.remove("mirror");
+        }
+
+        videoEl.srcObject = mediaStream;
+        await videoEl.play();
+
+        canvasEl.width = videoEl.videoWidth || w;
+        canvasEl.height = videoEl.videoHeight || h;
+
+        isRunning = true;
+        lastVideoTime = -1;
+        document.getElementById("btnStartCam").disabled = true;
+        document.getElementById("btnStopCam").disabled = false;
+        logEvent(`Camera started (${facingMode}, ${canvasEl.width}x${canvasEl.height}).`);
+
+        rafId = requestAnimationFrame(recognitionLoop);
+      } catch (err) {
+        document.getElementById("statCamPerm").textContent = "DENIED";
+        document.getElementById("statCamPerm").className = "stat-num text-red";
+        showAlert("Camera permission denied or camera hardware busy: " + err.message);
+        logEvent("Camera error: " + err.message, true);
+      }
+    }
+
+    // ==========================================
+    // HAND LANDMARK DRAWING & FINGER COUNTING
+    // ==========================================
+    const HAND_CONNECTIONS = [
+      [0,1],[1,2],[2,3],[3,4],       // Thumb
+      [0,5],[5,6],[6,7],[7,8],       // Index
+      [5,9],[9,10],[10,11],[11,12],  // Middle
+      [9,13],[13,14],[14,15],[15,16],// Ring
+      [13,17],[0,17],[17,18],[18,19],[19,20] // Pinky & Palm
+    ];
+
+    function drawHandLandmarks(landmarks, handednessLabel) {
+      const w = canvasEl.width;
+      const h = canvasEl.height;
+
+      // Draw connections
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = handednessLabel === "Left" ? "#a855f7" : "#00f0ff";
+      ctx.beginPath();
+      for (const [startIdx, endIdx] of HAND_CONNECTIONS) {
+        const p1 = landmarks[startIdx];
+        const p2 = landmarks[endIdx];
+        ctx.moveTo(p1.x * w, p1.y * h);
+        ctx.lineTo(p2.x * w, p2.y * h);
+      }
+      ctx.stroke();
+
+      // Draw 21 joints
+      for (let i = 0; i < landmarks.length; i++) {
+        const pt = landmarks[i];
+        ctx.fillStyle = (i === 4 || i === 8 || i === 12 || i === 16 || i === 20) ? "#ec4899" : "#ffffff";
+        ctx.beginPath();
+        ctx.arc(pt.x * w, pt.y * h, i === 0 ? 5 : 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function countExtendedFingers(landmarks, handedness) {
+      // Landmark indices:
+      // Thumb: 1(CMC), 2(MCP), 3(IP), 4(TIP)
+      // Index: 5(MCP), 6(PIP), 8(TIP)
+      // Middle: 9(MCP), 10(PIP), 12(TIP)
+      // Ring: 13(MCP), 14(PIP), 16(TIP)
+      // Pinky: 17(MCP), 18(PIP), 20(TIP)
+      let count = 0;
+      const states = [false, false, false, false, false];
+
+      // 1. Thumb detection accounting for Left vs Right hand palm orientation
+      // Compare horizontal distance from wrist/index-MCP or thumb tip vs IP joint
+      const thumbTip = landmarks[4];
+      const thumbIp = landmarks[3];
+      const indexMcp = landmarks[5];
+      const pinkyMcp = landmarks[17];
+
+      // Determine if palm is facing camera or away using indexMcp vs pinkyMcp x-order
+      const isPalmFacing = (handedness === "Right")
+        ? (indexMcp.x < pinkyMcp.x)
+        : (indexMcp.x > pinkyMcp.x);
+
+      if (handedness === "Right") {
+        states[0] = isPalmFacing ? (thumbTip.x < thumbIp.x - 0.02) : (thumbTip.x > thumbIp.x + 0.02);
+      } else {
+        states[0] = isPalmFacing ? (thumbTip.x > thumbIp.x + 0.02) : (thumbTip.x < thumbIp.x - 0.02);
+      }
+      if (states[0]) count++;
+
+      // 2. Four fingers (Index, Middle, Ring, Pinky): tip higher (smaller Y) than PIP joint
+      const fingerTips = [8, 12, 16, 20];
+      const fingerPips = [6, 10, 14, 18];
+
+      for (let i = 0; i < 4; i++) {
+        if (landmarks[fingerTips[i]].y < landmarks[fingerPips[i]].y - 0.015) {
+          states[i + 1] = true;
+          count++;
+        }
+      }
+
+      return { count, states };
+    }
+
+    function getSmoothedFingerCount(rawCount) {
+      fingerHistory.push(rawCount);
+      if (fingerHistory.length > FINGER_HISTORY_SIZE) {
+        fingerHistory.shift();
+      }
+      const freq = {};
+      let bestVal = rawCount;
+      let bestHits = 0;
+      for (const val of fingerHistory) {
+        freq[val] = (freq[val] || 0) + 1;
+        if (freq[val] > bestHits) {
+          bestHits = freq[val];
+          bestVal = val;
+        }
+      }
+      return bestVal;
+    }
+
+    function resolveUnifiedGesture(mpGestureName, mpScore, smoothedFingers) {
+      // Prioritize explicit MediaPipe gestures when high confidence
+      if (mpScore >= config.minConfidence) {
+        if (mpGestureName === "Victory") return { key: "Victory", conf: mpScore };
+        if (mpGestureName === "Thumb_Up") return { key: "Thumb_Up", conf: mpScore };
+        if (mpGestureName === "Closed_Fist" && smoothedFingers === 0) return { key: "Closed_Fist", conf: mpScore };
+        if (mpGestureName === "Open_Palm" && smoothedFingers === 5) return { key: "Open_Palm", conf: mpScore };
+      }
+
+      // Custom landmark finger-count gestures
+      const fingerMap = {
+        0: "Closed_Fist",
+        1: "One_Finger",
+        2: "Two_Fingers",
+        3: "Three_Fingers",
+        4: "Four_Fingers",
+        5: "Open_Palm"
+      };
+      const mappedKey = fingerMap[smoothedFingers] || null;
+      return mappedKey ? { key: mappedKey, conf: Math.max(mpScore, 0.85) } : null;
+    }
+
+    // ==========================================
+    // REAL-TIME RECOGNITION LOOP
+    // ==========================================
+    function recognitionLoop() {
+      if (!isRunning) return;
+
+      const now = performance.now();
+      frameCounter++;
+      if (now - lastFpsTime >= 1000) {
+        currentFps = Math.round((frameCounter * 1000) / (now - lastFpsTime));
+        frameCounter = 0;
+        lastFpsTime = now;
+        document.getElementById("hudFps").textContent = currentFps;
+        document.getElementById("statFps").textContent = currentFps;
+      }
+
+      if (videoEl.readyState >= 2 && videoEl.currentTime !== lastVideoTime) {
+        lastVideoTime = videoEl.currentTime;
+        const results = gestureRecognizer.recognizeForVideo(videoEl, now);
+
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+
+        const numHands = results.landmarks ? results.landmarks.length : 0;
+        document.getElementById("hudHands").textContent = numHands;
+
+        if (numHands > 0) {
+          // Draw all detected hands (up to 2)
+          for (let hIdx = 0; hIdx < numHands; hIdx++) {
+            const handLabel = results.handednesses?.[hIdx]?.[0]?.categoryName || "Right";
+            drawHandLandmarks(results.landmarks[hIdx], handLabel);
+          }
+
+          // Primary hand (index 0) drives command classification
+          const primaryLandmarks = results.landmarks[0];
+          const primaryHand = results.handednesses?.[0]?.[0]?.categoryName || "Right";
+          const topGestureObj = results.gestures?.[0]?.[0];
+          const mpName = topGestureObj ? topGestureObj.categoryName : "None";
+          const mpConf = topGestureObj ? topGestureObj.score : 0;
+
+          const { count: rawFingers } = countExtendedFingers(primaryLandmarks, primaryHand);
+          const smoothFingers = getSmoothedFingerCount(rawFingers);
+          const resolved = resolveUnifiedGesture(mpName, mpConf, smoothFingers);
+
+          const confPct = Math.round((resolved ? resolved.conf : mpConf) * 100);
+          document.getElementById("hudConf").textContent = confPct + "%";
+          document.getElementById("hudFingers").textContent = `Fingers: ${smoothFingers} | Hand: ${primaryHand}`;
+
+          if (resolved && resolved.conf >= config.minConfidence) {
+            const actionCode = config.mapping[resolved.key] || "NONE";
+            document.getElementById("hudGesture").textContent = GESTURE_LABELS[resolved.key] || resolved.key;
+            document.getElementById("hudNextAction").textContent = `Action: ${actionCode}`;
+
+            handleGestureStability(resolved.key, actionCode, now);
+          } else {
+            resetStability();
+            document.getElementById("hudGesture").textContent = "LOW CONFIDENCE / UNCERTAIN";
+            document.getElementById("hudNextAction").textContent = "Action: HOLD";
+          }
+        } else {
+          fingerHistory = [];
+          resetStability();
+          document.getElementById("hudConf").textContent = "0%";
+          document.getElementById("hudGesture").textContent = "NO HAND DETECTED";
+          document.getElementById("hudFingers").textContent = "Fingers: - | Hand: -";
+          document.getElementById("hudNextAction").textContent = "Action: NONE";
+        }
+      }
+
+      rafId = requestAnimationFrame(recognitionLoop);
+    }
+
+    function resetStability() {
+      candidateGesture = null;
+      candidateStartTime = 0;
+      document.getElementById("stabilityBar").style.width = "0%";
+    }
+
+    function handleGestureStability(gestureKey, actionCode, now) {
+      if (gestureKey !== candidateGesture) {
+        candidateGesture = gestureKey;
+        candidateStartTime = now;
+        document.getElementById("stabilityBar").style.width = "5%";
+        return;
+      }
+
+      const elapsed = now - candidateStartTime;
+      const pct = Math.min(100, Math.round((elapsed / config.holdMs) * 100));
+      document.getElementById("stabilityBar").style.width = pct + "%";
+
+      if (elapsed >= config.holdMs) {
+        // Check cooldown & duplicate prevention
+        const sinceLastCmd = now - lastCommandSentTime;
+        if (gestureKey === lastTriggeredGesture && sinceLastCmd < config.cooldownMs * 2) {
+          return; // Prevent duplicate firing while holding same gesture
+        }
+        if (sinceLastCmd < config.cooldownMs) {
+          return;
+        }
+
+        lastTriggeredGesture = gestureKey;
+        lastCommandSentTime = now;
+        totalGesturesLocked++;
+        document.getElementById("statGestures").textContent = totalGesturesLocked;
+
+        if (!autoMode) {
+          logEvent(`Gesture [${gestureKey}] locked, ignored (MANUAL MODE active).`);
+          return;
+        }
+
+        if (actionCode && actionCode !== "NONE") {
+          logEvent(`Gesture [${gestureKey}] -> Dispatching ${actionCode}`);
+          dispatchMappedAction(actionCode);
+        }
+      }
+    }
+
+    async function dispatchMappedAction(actionCode) {
+      if (actionCode === "R1_R2:ON") {
+        await sendEspCommand("R1:ON");
+        await sendEspCommand("R2:ON");
+      } else {
+        await sendEspCommand(actionCode);
+      }
+    }
+
+    // ==========================================
+    // WEB BLUETOOTH GATT CLIENT
+    // ==========================================
+    async function connectBle() {
+      if (!navigator.bluetooth) {
+        showAlert("Web Bluetooth is not supported in this browser. Use Android Chrome over HTTPS.");
+        return;
+      }
+
+      try {
+        showAlert("");
+        logEvent("Scanning for VisionX_AI_ESP32 BLE...");
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ namePrefix: "VisionX" }],
+          optionalServices: [config.serviceUuid.toLowerCase()]
+        });
+
+        bleDevice.addEventListener("gattserverdisconnected", onBleDisconnected);
+
+        logEvent(`Connecting GATT to ${bleDevice.name}...`);
+        bleServer = await bleDevice.gatt.connect();
+
+        const service = await bleServer.getPrimaryService(config.serviceUuid.toLowerCase());
+        bleCmdChar = await service.getCharacteristic(config.cmdUuid.toLowerCase());
+        bleStatChar = await service.getCharacteristic(config.statUuid.toLowerCase());
+
+        await bleStatChar.startNotifications();
+        bleStatChar.addEventListener("characteristicvaluechanged", (event) => {
+          const text = new TextDecoder().decode(event.target.value);
+          parseEspStatusPayload(text);
+        });
+
+        // Initial status read
+        const initialVal = await bleStatChar.readValue();
+        parseEspStatusPayload(new TextDecoder().decode(initialVal));
+
+        bleConnected = true;
+        bleConnectTimestamp = Date.now();
+        updateBleUiState(true);
+        logEvent("BLE GATT Connected & Notifications Active.");
+      } catch (err) {
+        bleConnected = false;
+        updateBleUiState(false);
+        showAlert("BLE Connection Failed: " + err.message + ". Ensure ESP32 is powered and Location/Bluetooth are enabled on Android.");
+        logEvent("BLE error: " + err.message, true);
+      }
+    }
+
+    function disconnectBle() {
+      if (bleDevice && bleDevice.gatt.connected) {
+        bleDevice.gatt.disconnect();
+      }
+      onBleDisconnected();
+    }
+
+    function onBleDisconnected() {
+      bleConnected = false;
+      bleCmdChar = null;
+      bleStatChar = null;
+      updateBleUiState(false);
+      logEvent("BLE Disconnected from ESP32.", true);
+    }
+
+    function updateBleUiState(connected) {
+      const statusEl = document.getElementById("bleStatusText");
+      const nameEl = document.getElementById("bleDeviceName");
+      const btnConn = document.getElementById("btnBleConnect");
+      const btnDisc = document.getElementById("btnBleDisconnect");
+
+      if (connected) {
+        statusEl.textContent = "CONNECTED";
+        statusEl.className = "conn-val text-green";
+        nameEl.textContent = bleDevice ? bleDevice.name : "VisionX_AI_ESP32";
+        btnConn.disabled = true;
+        btnDisc.disabled = false;
+      } else {
+        statusEl.textContent = "DISCONNECTED";
+        statusEl.className = "conn-val text-red";
+        nameEl.textContent = "No Device";
+        btnConn.disabled = false;
+        btnDisc.disabled = true;
+      }
+    }
+
+    async function sendEspCommand(cmd) {
+      // Try BLE first if connected
+      if (bleConnected && bleCmdChar) {
+        if (bleWriteLock) return false;
+        bleWriteLock = true;
+        try {
+          const encoder = new TextEncoder();
+          await bleCmdChar.writeValue(encoder.encode(cmd));
+          totalCmdSuccess++;
+          document.getElementById("statCmdOk").textContent = totalCmdSuccess;
+          bleWriteLock = false;
+          return true;
+        } catch (err) {
+          bleWriteLock = false;
+          totalCmdFail++;
+          document.getElementById("statCmdFail").textContent = totalCmdFail;
+          logEvent(`BLE Write Failed (${cmd}): ${err.message}`, true);
+          return false;
+        }
+      }
+
+      // Fallback to Wi-Fi HTTP API if BLE is not connected
+      const baseUrl = document.getElementById("espIpInput").value.trim().replace(/\/$/, "");
+      if (baseUrl.startsWith("http")) {
+        try {
+          const res = await fetch(`${baseUrl}/api/cmd?c=${encodeURIComponent(cmd)}`, { signal: AbortSignal.timeout(2500) });
+          if (res.ok) {
+            const data = await res.json();
+            parseEspStatusPayload(JSON.stringify(data));
+            totalCmdSuccess++;
+            document.getElementById("statCmdOk").textContent = totalCmdSuccess;
+            return true;
+          }
+        } catch (e) {}
+      }
+
+      totalCmdFail++;
+      document.getElementById("statCmdFail").textContent = totalCmdFail;
+      logEvent(`Command [${cmd}] failed: Neither BLE nor Wi-Fi node reachable.`, true);
+      return false;
+    }
+
+    // ==========================================
+    // TELEMETRY & RELAY UI SYNC
+    // ==========================================
+    function parseEspStatusPayload(jsonStr) {
+      try {
+        const d = JSON.parse(jsonStr);
+        relayStates = [Boolean(d.r1), Boolean(d.r2), Boolean(d.r3), Boolean(d.r4)];
+        renderRelayCards();
+
+        if (d.mode) {
+          autoMode = (d.mode === "AUTO");
+          updateModeButtons();
+          document.getElementById("espModeText").textContent = d.mode;
+        }
+        if (d.polarity) {
+          document.getElementById("espPolarityText").textContent = `Polarity: Active-${d.polarity}`;
+        }
+        if (d.ap_ip) {
+          document.getElementById("apStatusText").textContent = `ONLINE (${d.ap_ip})`;
+          document.getElementById("apStatusText").className = "conn-val text-green";
+        }
+        if (typeof d.sta_conn !== "undefined") {
+          const staEl = document.getElementById("staStatusText");
+          if (d.sta_conn) {
+            staEl.textContent = `CONNECTED (${d.sta_ip})`;
+            staEl.className = "conn-val text-green";
+          } else {
+            staEl.textContent = "OFFLINE / AP ONLY";
+            staEl.className = "conn-val text-amber";
+          }
+        }
+      } catch (e) {
+        logEvent("Malformed status JSON from ESP32", true);
+      }
+    }
+
+    function renderRelayCards() {
+      for (let i = 1; i <= 4; i++) {
+        const isOn = relayStates[i - 1];
+        const card = document.getElementById(`relayCard${i}`);
+        const badge = document.getElementById(`relayBadge${i}`);
+        if (isOn) {
+          card.classList.add("is-on");
+          badge.textContent = "ON";
+        } else {
+          card.classList.remove("is-on");
+          badge.textContent = "OFF";
+        }
+      }
+    }
+
+    function updateModeButtons() {
+      const btnAuto = document.getElementById("btnModeAuto");
+      const btnMan = document.getElementById("btnModeManual");
+      if (autoMode) {
+        btnAuto.classList.add("btn-active-mode");
+        btnMan.classList.remove("btn-active-mode");
+      } else {
+        btnMan.classList.add("btn-active-mode");
+        btnAuto.classList.remove("btn-active-mode");
+      }
+    }
+
+    window.toggleRelay = async function(num) {
+      const targetState = !relayStates[num - 1];
+      const cmd = `R${num}:${targetState ? "ON" : "OFF"}`;
+      logEvent(`Manual toggle -> ${cmd}`);
+      const ok = await sendEspCommand(cmd);
+      if (ok && !bleConnected) {
+        relayStates[num - 1] = targetState;
+        renderRelayCards();
+      }
+    };
+
+    // ==========================================
+    // SETTINGS UI INITIALIZATION
+    // ==========================================
+    function renderMappingSettings() {
+      const container = document.getElementById("mappingContainer");
+      container.innerHTML = "";
+      for (const [gKey, gTitle] of Object.entries(GESTURE_LABELS)) {
+        const row = document.createElement("div");
+        row.className = "map-row";
+
+        const lbl = document.createElement("span");
+        lbl.textContent = gTitle;
+
+        const sel = document.createElement("select");
+        for (const act of AVAILABLE_ACTIONS) {
+          const opt = document.createElement("option");
+          opt.value = act.val;
+          opt.textContent = act.label;
+          if (config.mapping[gKey] === act.val) opt.selected = true;
+          sel.appendChild(opt);
+        }
+        sel.addEventListener("change", () => {
+          config.mapping[gKey] = sel.value;
+          saveConfig();
+          logEvent(`Mapped ${gKey} -> ${sel.value}`);
+        });
+
+        row.appendChild(lbl);
+        row.appendChild(sel);
+        container.appendChild(row);
+      }
+    }
+
+    function bindUiEvents() {
+      document.getElementById("btnStartCam").addEventListener("click", startCameraStream);
+      document.getElementById("btnStopCam").addEventListener("click", stopCameraStream);
+      document.getElementById("btnSwitchCam").addEventListener("click", () => {
+        facingMode = (facingMode === "user") ? "environment" : "user";
+        if (isRunning) startCameraStream();
+      });
+
+      document.getElementById("btnBleConnect").addEventListener("click", connectBle);
+      document.getElementById("btnBleDisconnect").addEventListener("click", disconnectBle);
+
+      document.getElementById("btnPollWifi").addEventListener("click", async () => {
+        const baseUrl = document.getElementById("espIpInput").value.trim().replace(/\/$/, "");
+        try {
+          const res = await fetch(`${baseUrl}/api/status`, { signal: AbortSignal.timeout(3000) });
+          const txt = await res.text();
+          parseEspStatusPayload(txt);
+          logEvent("Synced ESP32 status via Wi-Fi.");
+        } catch (err) {
+          logEvent("Wi-Fi sync failed (Note: HTTPS pages cannot fetch HTTP local IPs due to browser mixed-content rules; use BLE on GitHub Pages).", true);
+        }
+      });
+
+      document.getElementById("btnModeAuto").addEventListener("click", async () => {
+        autoMode = true;
+        updateModeButtons();
+        await sendEspCommand("MODE:AUTO");
+      });
+
+      document.getElementById("btnModeManual").addEventListener("click", async () => {
+        autoMode = false;
+        updateModeButtons();
+        await sendEspCommand("MODE:MANUAL");
+      });
+
+      document.getElementById("btnAllOff").addEventListener("click", async () => {
+        logEvent("Dispatching ALL:OFF");
+        await sendEspCommand("ALL:OFF");
+      });
+
+      document.getElementById("btnEmergencyOff").addEventListener("click", async () => {
+        autoMode = false;
+        updateModeButtons();
+        logEvent("EMERGENCY OFF TRIGGERED!", true);
+        await sendEspCommand("EMERGENCY:OFF");
+      });
+
+      // Settings Inputs
+      const selRes = document.getElementById("selResolution");
+      selRes.value = config.resolution;
+      selRes.addEventListener("change", () => {
+        config.resolution = selRes.value;
+        saveConfig();
+        if (isRunning) startCameraStream();
+      });
+
+      const rngConf = document.getElementById("rngConf");
+      rngConf.value = Math.round(config.minConfidence * 100);
+      document.getElementById("lblConfVal").textContent = rngConf.value + "%";
+      rngConf.addEventListener("input", () => {
+        config.minConfidence = Number(rngConf.value) / 100;
+        document.getElementById("lblConfVal").textContent = rngConf.value + "%";
+        saveConfig();
+      });
+
+      const rngHold = document.getElementById("rngHold");
+      rngHold.value = config.holdMs;
+      document.getElementById("lblHoldVal").textContent = rngHold.value + " ms";
+      rngHold.addEventListener("input", () => {
+        config.holdMs = Number(rngHold.value);
+        document.getElementById("lblHoldVal").textContent = rngHold.value + " ms";
+        saveConfig();
+      });
+
+      const rngCool = document.getElementById("rngCool");
+      rngCool.value = config.cooldownMs;
+      document.getElementById("lblCoolVal").textContent = rngCool.value + " ms";
+      rngCool.addEventListener("input", () => {
+        config.cooldownMs = Number(rngCool.value);
+        document.getElementById("lblCoolVal").textContent = rngCool.value + " ms";
+        saveConfig();
+      });
+
+      document.getElementById("inpModelUrl").value = config.modelUrl;
+      document.getElementById("inpModelUrl").addEventListener("change", (e) => {
+        config.modelUrl = e.target.value.trim();
+        saveConfig();
+        initMediaPipe();
+      });
+
+      document.getElementById("inpServiceUuid").value = config.serviceUuid;
+      document.getElementById("inpServiceUuid").addEventListener("change", (e) => {
+        config.serviceUuid = e.target.value.trim();
+        saveConfig();
+      });
+
+      document.getElementById("inpCmdUuid").value = config.cmdUuid;
+      document.getElementById("inpCmdUuid").addEventListener("change", (e) => {
+        config.cmdUuid = e.target.value.trim();
+        saveConfig();
+      });
+
+      document.getElementById("inpStatUuid").value = config.statUuid;
+      document.getElementById("inpStatUuid").addEventListener("change", (e) => {
+        config.statUuid = e.target.value.trim();
+        saveConfig();
+      });
+
+      document.getElementById("btnResetSettings").addEventListener("click", () => {
+        localStorage.removeItem("visionx_cfg_v1");
+        location.reload();
+      });
+
+      // Cleanup camera on tab close / visibility change
+      window.addEventListener("beforeunload", stopCameraStream);
+    }
+
+    // Uptime ticker
+    setInterval(() => {
+      if (bleConnected && bleConnectTimestamp > 0) {
+        const secs = Math.floor((Date.now() - bleConnectTimestamp) / 1000);
+        document.getElementById("uptimeDisplay").textContent = `BLE Uptime: ${secs}s`;
+      } else {
+        document.getElementById("uptimeDisplay").textContent = `BLE Uptime: 0s`;
+      }
+    }, 1000);
+
+    // Boot sequence
+    loadSavedConfig();
+    renderMappingSettings();
+    bindUiEvents();
+    initMediaPipe();
+  </script>
+</body>
+</html>.          
